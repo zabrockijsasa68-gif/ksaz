@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>🎰 TG NFT Казік</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+body{background:#111;color:#fff;font-family:Arial;text-align:center;margin:0;padding-bottom:70px}
+nav{position:fixed;bottom:0;width:100%;background:#000;display:flex;justify-content:space-around;padding:8px 0}
+nav button{background:none;border:none;color:#888;font-size:16px}
+nav button.active{color:#ffb400}
+section{display:none;padding:20px}
+section.active{display:block}
+button.main{background:linear-gradient(90deg,#ffb400,#ff007a);border:none;color:#fff;padding:10px 20px;border-radius:10px;font-weight:bold;cursor:pointer}
+.card{background:#1a1b24;margin:15px auto;padding:15px;border-radius:14px;max-width:400px}
+</style>
+</head>
+<body>
+<h1>🎮 TG NFT Казік</h1>
+
+<section id="cases" class="active">
+<div class="card"><h2>🎁 Кейси</h2><p>Обери кейс:</p>
+<div id="caseList"></div></div>
+</section>
+
+<section id="profile"><div class="card"><h2>👤 Профіль</h2><div id="profileData"></div></div></section>
+<section id="bonus"><div class="card"><h2>💫 Бонус</h2><button class="main" onclick="getBonus()">Забрати бонус</button><div id="bonusText"></div></div></section>
+<section id="promo"><div class="card"><h2>🎟️ Промокоди</h2><input id="code" placeholder="Введи код"><br><br><button class="main" onclick="usePromo()">Активувати</button><div id="promoText"></div></div></section>
+<section id="upgrade"><div class="card"><h2>⚙️ Апгрейди</h2><p>У розробці...</p></div></section>
+
+<nav>
+<button class="active" onclick="show('cases')">🎁 Кейси</button>
+<button onclick="show('profile')">👤 Профіль</button>
+<button onclick="show('bonus')">💫 Бонус</button>
+<button onclick="show('promo')">🎟️ Промокоди</button>
+<button onclick="show('upgrade')">⚙️ Апгрейди</button>
+</nav>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.expand();
+const server = "http://127.0.0.1:8080"; // якщо тестуєш локально
+let userId = tg.initDataUnsafe?.user?.id || 1;
+
+async function api(path, data){
+  return fetch(server+path,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(data)
+  }).then(r=>r.json());
+}
+
+async function loadProfile(){
+  const p = await api("/get_profile",{user_id:userId});
+  document.getElementById("profileData").innerHTML = `
+  <p>⭐ Баланс: ${p.stars}</p>
+  <p>🎒 Предмети: ${p.items.join(", ") || "немає"}</p>`;
+}
+
+async function openCase(price, prize){
+  const ok = await api("/spend_stars",{user_id:userId, amount:price});
+  if(!ok.ok){alert("❌ Не вистачає зірок!");return;}
+  await api("/add_item",{user_id:userId, item:prize});
+  alert("🎁 Тобі випало: "+prize);
+  loadProfile();
+}
+
+function getBonus(){
+  api("/add_stars",{user_id:userId, amount:1});
+  document.getElementById("bonusText").textContent="🎉 +1⭐ бонус за сьогодні!";
+  loadProfile();
+}
+
+function usePromo(){
+  const code=document.getElementById("code").value.trim().toLowerCase();
+  if(code==="startbonus"){api("/add_stars",{user_id:userId, amount:5});document.getElementById("promoText").textContent="✅ +5⭐ за промокод!";}
+  else document.getElementById("promoText").textContent="❌ Невірний промокод!";
+  loadProfile();
+}
+
+function show(id){
+  document.querySelectorAll("section").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+  event.target.classList.add("active");
+}
+
+document.getElementById("caseList").innerHTML = [
+  {name:"Silver Box", price:1, drop:"NFT 🐒"},
+  {name:"Gold Box", price:3, drop:"NFT 💎"},
+  {name:"Epic Box", price:5, drop:"NFT 🦄"},
+  {name:"TG Gift", price:2, drop:"🎁 Подарунок"},
+  {name:"Secret", price:8, drop:"🔥 Легенда"},
+  {name:"Mini", price:1, drop:"⭐"},
+  {name:"Big", price:4, drop:"NFT ⚡"},
+  {name:"VIP", price:10, drop:"NFT 👑"},
+].map(c=>`
+<div class='card'><h3>${c.name}</h3>
+<p>Ціна: ${c.price}⭐</p>
+<button class='main' onclick="openCase(${c.price},'${c.drop}')">Відкрити</button></div>
+`).join("");
+
+loadProfile();
+</script>
+</body>
+</html>
